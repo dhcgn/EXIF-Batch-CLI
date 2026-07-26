@@ -1,0 +1,182 @@
+# EXIF Batch Configuration
+# Copy this file to exif-batch.yaml and adjust to your environment.
+
+# Path to the exiftool binary
+exiftool:
+  path: "C:\\tools\\exiftool-13.58_64\\exiftool.exe"   # Windows example
+  # path: "/usr/bin/exiftool"                           # Linux example
+  # path: "/usr/local/bin/exiftool"                     # macOS example
+
+# IANA timezone used to interpret dates without timezone info
+# and to convert Unix timestamps to local time
+timezone: "Europe/Berlin"
+
+# Number of files displayed per interactive batch
+batch_size: 10
+
+# Logging configuration
+logging:
+  # Path to the structured JSON log file
+  # Default: exif-batch.log next to the executable
+  file: "exif-batch.log"
+  # Log level: debug, info, warn, error
+  level: "info"
+
+# Unix timestamp detection range (seconds since epoch)
+# Filenames outside this range are NOT treated as timestamps
+unix_timestamp:
+  min_epoch: 946684800    # 2000-01-01 00:00:00 UTC
+  max_epoch: 2524608000   # 2050-01-01 00:00:00 UTC
+
+# Two-digit year threshold
+# 0  to threshold (inclusive) → 2000+year
+# threshold+1 to 99           → 1900+year
+two_digit_year_threshold: 20
+
+# File extensions to process (case-insensitive)
+supported_extensions:
+  images:
+    - ".jpg"
+    - ".jpeg"
+    - ".tiff"
+    - ".tif"
+    - ".png"
+    - ".heic"
+    - ".heif"
+    - ".webp"
+    - ".dng"
+    - ".cr2"
+    - ".cr3"
+    - ".nef"
+    - ".arw"
+    - ".orf"
+    - ".rw2"
+    - ".pef"
+    - ".srw"
+  video:
+    - ".mp4"
+    - ".mov"
+    - ".avi"
+    - ".mkv"
+    - ".m4v"
+    - ".3gp"
+    - ".mts"
+    - ".m2ts"
+
+# Date patterns — ordered list, first match wins.
+# Each pattern uses Go regex syntax with named capture groups.
+# Required groups: year. Optional: month, day, hour, minute, second.
+# If month/day are absent, defaults to 01. If time is absent, defaults to 00:00:00.
+date_patterns:
+  # VID_20190301_192045 or IMG_20190301_192045
+  - name: "VID_IMG_prefix_datetime"
+    pattern: '(?:VID|IMG)_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})_(?P<hour>\d{2})(?P<minute>\d{2})(?P<second>\d{2})'
+    description: "Video/image prefix with compact datetime"
+
+  # 20190301_192045 (no prefix)
+  - name: "compact_datetime"
+    pattern: '(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})[_\s](?P<hour>\d{2})(?P<minute>\d{2})(?P<second>\d{2})'
+    description: "Compact datetime like 20190301_192045"
+
+  # 2009-06-11 11.13.25 (ISO date with dot-separated time)
+  - name: "iso_date_dot_time"
+    pattern: '(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})\s+(?P<hour>\d{2})\.(?P<minute>\d{2})\.(?P<second>\d{2})'
+    description: "ISO date with dot-separated time like 2009-06-11 11.13.25"
+
+  # 2019-03-01 (ISO date only)
+  - name: "iso_date"
+    pattern: '(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})'
+    description: "ISO date like 2019-03-01"
+
+  # 2006_06_12 (underscore-separated date), or 1981_11 (year_month only,
+  # e.g. "1981_11 Farmhouse" -> 1981-11-01). Day is optional but
+  # still preferred when present, since the regex tries it first.
+  - name: "underscore_date"
+    pattern: '(?P<year>\d{4})_(?P<month>\d{2})(?:_(?P<day>\d{2}))?'
+    description: "Underscore date like 2006_06_12, or underscore year-month like 1981_11"
+
+  # 11-13-2018 12-18-17 (ambiguous with time, dash-separated)
+  - name: "ambiguous_date_dash_time"
+    pattern: '(?P<a>\d{1,2})-(?P<b>\d{1,2})-(?P<year>\d{4})\s+(?P<hour>\d{1,2})-(?P<minute>\d{1,2})-(?P<second>\d{1,2})'
+    description: "Ambiguous dd-mm-yyyy or mm-dd-yyyy with dash time"
+    # Resolution: if a>12 → a=day,b=month; if b>12 → a=month,b=day; else prefer dd-mm-yyyy (European)
+
+  # 6.8.04 (European short date with dots, two-digit year)
+  - name: "european_short_dot"
+    pattern: '(?P<day>\d{1,2})\.(?P<month>\d{1,2})\.(?P<year>\d{2,4})'
+    description: "European short date with dots like 6.8.04 or 06.08.2004"
+
+  # 1-2-05 (sparse date with dashes, two-digit year)
+  - name: "sparse_dash_date"
+    pattern: '(?P<day>\d{1,2})-(?P<month>\d{1,2})-(?P<year>\d{2})\b'
+    description: "Sparse date with dashes like 1-2-05"
+
+  # 2005-05-13 (in filename, same as iso_date but listed for clarity)
+  # Already covered by iso_date above
+
+  # 1994 (year only — MUST be last, least specific)
+  - name: "year_only"
+    # Go's regexp \b treats '_' as a word character, so a plain \b boundary
+    # would miss "1994_Camping" (underscore right after the year). Require a
+    # non-digit (or string edge) on each side instead — Go's RE2 engine has
+    # no lookaround, so the boundary chars are captured into the match
+    # rather than asserted.
+    pattern: '(?:^|\D)(?P<year>(?:19|20)\d{2})(?:\D|$)'
+    description: "Year only like 1994 or 2013. Set to January 1st."
+
+# Folder statistics offset percentage
+# Used when a folder has no date but files have mixed dates.
+# Offset = percentage × (max_date - min_date) in days
+folder_stats_offset_percent: 0.10
+
+# Inheritance: let a resolved folder date-time / coordinate-hint cascade
+# into subfolders that have no date/coordinate info of their own. Default
+# off — a folder's date and coordinate-hint.yaml apply only to that folder
+# unless explicitly enabled here (or via --inherit-folder-date /
+# --inherit-coordinates).
+inheritance:
+  folder_date: false
+  coordinates: false
+
+# What to persist metadata into:
+#   exif    - write into the file's own EXIF tags via exiftool -overwrite_original (default)
+#   sidecar - write an XMP sidecar file (<file>.xmp) next to the original; original untouched
+#   both    - do both
+persist_mode: "exif"
+
+# What metadata to write:
+#   date        - date-time tags only
+#   coordinates - GPS tags only (files without a resolved coordinate get nothing)
+#   both        - date-time + coordinates (default)
+write_mode: "both"
+
+# Skip a folder entirely (no prompts, no writes) when every file in it
+# already has DateTimeOriginal set — there's nothing left to do there.
+# Same effect as the --skip-complete-exif-folders CLI flag. A folder is
+# NOT auto-skipped this way (it's processed normally instead) when either:
+#   - its own resolved date drifts more than date_drift_tolerance_days
+#     from its files' existing EXIF dates (see below) — a WARNING is
+#     logged/printed, including a ready-to-use --folder-filter value to
+#     rerun scoped to just that one folder.
+#   - it has a coordinate-hint.yaml (own or inherited) that write_mode
+#     says should be written — GPS coordinates may not have reached every
+#     file yet even though every file already has a date.
+skip_complete_exif_folders: true
+
+# How many days a folder's own resolved date (own or inherited) may drift
+# from its files' existing EXIF dates before skip_complete_exif_folders
+# refuses to bypass it. Within tolerance, dates that are off by a day (e.g.
+# a scan/folder date vs. the exact shooting date) don't force a re-review.
+# Same effect as the --date-drift-tolerance-days CLI flag.
+date_drift_tolerance_days: 1
+
+# Regex (Go RE2, partial/unanchored match like date_patterns) tested
+# against each folder's full path. Only matching folders are shown,
+# prompted for, or written to — non-matching folders are still walked (so
+# folder-date/coordinate inheritance into their subfolders keeps working)
+# but are otherwise skipped entirely. Empty (default) processes everything.
+# Same effect as the --folder-filter CLI flag. Use single quotes (like
+# date_patterns above) so backslashes in a Windows path aren't YAML escapes.
+#   folder_filter: "2019-03"                       # any folder whose path contains "2019-03"
+#   folder_filter: '^D:\Photos\1982_02_01'          # one specific folder
+folder_filter: ""

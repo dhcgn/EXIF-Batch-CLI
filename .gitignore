@@ -1,0 +1,22 @@
+# Real personal data used for local test-fixture generation — never commit.
+# See scripts/Export-FolderStructure.ps1 and docs/IMPLEMENTATION.md.
+/prod-data/
+
+# Build artifacts
+/exif-batch
+/exif-batch.exe
+/dist/
+
+# Local runtime files
+exif-batch.log
+exif-batch.yaml
+*.xmp
+
+# Go
+*.test
+*.out
+
+# Editor/IDE
+.vscode/
+.idea/
+.claude/
